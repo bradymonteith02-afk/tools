@@ -85,26 +85,38 @@
     });
   }
 
-  /* ---------- small status pill, bottom right ----------
-   * Signed out: email + password signs in with no email sent. Email alone sends a magic link
-   * (Supabase's built-in mailer only allows a few per hour, so set a password once and use it).
-   * Signed in: "Set password" and "Sign out".
+  /* ---------- sync button, bottom right ----------
+   * A small cloud icon; its dot shows status (grey = not signed in, amber = syncing,
+   * green = synced, red = error). Tapping it opens a panel:
+   *   signed out: email + password sign in (no email sent); email alone sends a magic link
+   *   signed in:  Set password, Sign out
    */
-  var box, label, btn, pwBtn, form, emailIn, passIn, submitBtn, mode = 'signin';
-  var INPUT = 'flex:1 1 140px;min-width:0;border:0;border-radius:6px;padding:5px 8px;font:inherit;color:#111;background:#fff';
-  var PILL_BTN = 'border:0;border-radius:999px;padding:4px 10px;font:inherit;font-weight:600;cursor:pointer';
+  var root, fab, dot, panel, label, actions, pwBtn, outBtn, form, emailIn, passIn, submitBtn, mode = 'signin';
+  var FONT = '13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+  var INPUT = 'width:100%;box-sizing:border-box;border:0;border-radius:6px;padding:7px 9px;font:inherit;color:#111;background:#fff';
+  var BTN = 'border:0;border-radius:6px;padding:6px 10px;font:inherit;font-weight:600;cursor:pointer';
+  var DOTS = { off: '#9aa8ae', saving: '#e0a94a', synced: '#4cc38a', error: '#ee8279' };
+
   function setState(s) { state = s; paint(); }
-  function paint() {
-    if (!box) return;
-    if (!client) { label.textContent = 'Saved on this device'; btn.hidden = true; pwBtn.hidden = true; return; }
-    btn.hidden = false;
-    pwBtn.hidden = !user;
-    if (!user) { label.textContent = 'Not syncing'; btn.textContent = 'Sign in'; return; }
-    label.textContent = state === 'saving' ? 'Syncing…' : state === 'error' ? 'Sync error, retrying on next change' : 'Synced';
-    btn.textContent = 'Sign out';
+  function statusText() {
+    if (!client) return 'Saved on this device';
+    if (!user) return 'Not syncing. Sign in to sync across devices.';
+    var who = user.email ? ' as ' + user.email : '';
+    return state === 'saving' ? 'Syncing…' : state === 'error' ? 'Sync error, retrying on next change' : 'Synced' + who;
   }
-  function openForm(m) {
-    var open = form.style.display === 'none' || mode !== m;
+  function paint() {
+    if (!root) return;
+    var s = !client || !user ? 'off' : (DOTS[state] ? state : 'synced');
+    dot.style.background = DOTS[s];
+    fab.title = statusText();
+    fab.setAttribute('aria-label', 'Sync: ' + statusText());
+    if (!panel.hidden && !label.dataset.msg) label.textContent = statusText();
+    actions.style.display = client && user ? 'flex' : 'none';
+    if (client && !user && mode !== 'signin') setMode('signin');
+    if (client && user && mode === 'signin') { mode = ''; form.style.display = 'none'; }
+  }
+  function say(msg) { label.dataset.msg = '1'; label.textContent = msg; }
+  function setMode(m) {
     mode = m;
     emailIn.style.display = m === 'signin' ? '' : 'none';
     emailIn.required = m === 'signin';
@@ -113,31 +125,59 @@
     passIn.placeholder = m === 'signin' ? 'Password (blank = email me a link)' : 'New password (8+ characters)';
     passIn.autocomplete = m === 'signin' ? 'current-password' : 'new-password';
     submitBtn.textContent = m === 'signin' ? 'Sign in' : 'Save password';
-    form.style.display = open ? 'flex' : 'none';
-    if (open) (m === 'signin' ? emailIn : passIn).focus();
+    form.style.display = client && (m === 'signin' || m === 'setpw') ? 'flex' : 'none';
+  }
+  function openPanel(open) {
+    panel.hidden = !open;
+    fab.setAttribute('aria-expanded', String(open));
+    if (open) {
+      delete label.dataset.msg;
+      label.textContent = statusText();
+      if (client && !user) { setMode('signin'); emailIn.focus(); }
+    }
   }
   function buildUI() {
-    box = document.createElement('div');
-    box.setAttribute('role', 'status');
-    box.style.cssText = 'position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;' +
-      'display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:min(420px,calc(100vw - 24px));padding:6px 8px 6px 12px;border-radius:16px;' +
-      'background:rgba(20,28,32,.88);color:#eef2f3;font:12.5px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
-      'box-shadow:0 2px 10px rgba(0,0,0,.25)';
-    label = document.createElement('span');
+    root = document.createElement('div');
+    root.style.cssText = 'position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;font:' + FONT;
+
+    fab = document.createElement('button');
+    fab.type = 'button';
+    fab.setAttribute('aria-haspopup', 'true');
+    fab.style.cssText = 'position:relative;width:36px;height:36px;border:0;border-radius:50%;padding:0;cursor:pointer;' +
+      'display:grid;place-items:center;background:rgba(20,28,32,.72);color:#eef2f3;box-shadow:0 1px 6px rgba(0,0,0,.22)';
+    fab.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H8a5 5 0 1 1 1.6-9.74A6 6 0 0 1 21 12.5 3.5 3.5 0 0 1 17.5 19z"/></svg>';
+    dot = document.createElement('span');
+    dot.style.cssText = 'position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;border:1.5px solid rgba(20,28,32,.9)';
+    fab.appendChild(dot);
+    fab.onclick = function (e) { e.stopPropagation(); openPanel(panel.hidden); };
+
+    panel = document.createElement('div');
+    panel.hidden = true;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Sync');
+    panel.style.cssText = 'position:absolute;right:0;bottom:44px;width:min(290px,calc(100vw - 24px));box-sizing:border-box;' +
+      'padding:12px;border-radius:12px;background:rgba(20,28,32,.96);color:#eef2f3;box-shadow:0 6px 24px rgba(0,0,0,.3)';
+    panel.onclick = function (e) { e.stopPropagation(); };
+
+    label = document.createElement('div');
+    label.setAttribute('role', 'status');
+    label.style.cssText = 'margin-bottom:8px;overflow-wrap:anywhere';
+
+    actions = document.createElement('div');
+    actions.style.cssText = 'display:none;gap:6px;flex-wrap:wrap';
     pwBtn = document.createElement('button');
-    pwBtn.type = 'button';
-    pwBtn.textContent = 'Set password';
-    pwBtn.style.cssText = PILL_BTN + ';background:transparent;color:#eef2f3;text-decoration:underline';
-    pwBtn.onclick = function () { openForm('setpw'); };
-    btn = document.createElement('button');
-    btn.type = 'button';
-    btn.style.cssText = PILL_BTN + ';background:#3fa9a0;color:#0b1a1b';
-    btn.onclick = function () {
-      if (user) { form.style.display = 'none'; client.auth.signOut(); return; }
-      openForm('signin');
-    };
+    pwBtn.type = 'button'; pwBtn.textContent = 'Set password';
+    pwBtn.style.cssText = BTN + ';background:#2c3a40;color:#eef2f3';
+    pwBtn.onclick = function () { if (mode === 'setpw') { setMode(''); } else { setMode('setpw'); passIn.focus(); } };
+    outBtn = document.createElement('button');
+    outBtn.type = 'button'; outBtn.textContent = 'Sign out';
+    outBtn.style.cssText = BTN + ';background:#2c3a40;color:#eef2f3';
+    outBtn.onclick = function () { client.auth.signOut(); openPanel(false); };
+    actions.appendChild(pwBtn); actions.appendChild(outBtn);
+
     form = document.createElement('form');
-    form.style.cssText = 'display:none;gap:6px;flex-wrap:wrap;flex-basis:100%';
+    form.style.cssText = 'display:none;flex-direction:column;gap:6px;margin-top:8px';
     emailIn = document.createElement('input');
     emailIn.type = 'email'; emailIn.placeholder = 'you@example.com'; emailIn.autocomplete = 'email';
     emailIn.style.cssText = INPUT;
@@ -146,41 +186,46 @@
     passIn.style.cssText = INPUT;
     submitBtn = document.createElement('button');
     submitBtn.type = 'submit';
-    submitBtn.style.cssText = 'border:0;border-radius:6px;padding:5px 10px;font:inherit;font-weight:600;background:#fff;color:#111;cursor:pointer';
+    submitBtn.style.cssText = BTN + ';background:#3fa9a0;color:#0b1a1b';
     form.appendChild(emailIn); form.appendChild(passIn); form.appendChild(submitBtn);
     form.onsubmit = function (e) {
       e.preventDefault();
       var email = emailIn.value.trim(), pw = passIn.value;
-      function fail(res) { label.textContent = res.error.message; }
+      function fail(res) { say(res.error.message); }
       if (mode === 'setpw') {
-        if (pw.length < 8) { label.textContent = 'Use at least 8 characters'; return; }
-        label.textContent = 'Saving password…';
+        if (pw.length < 8) { say('Use at least 8 characters'); return; }
+        say('Saving password…');
         client.auth.updateUser({ password: pw }).then(function (res) {
           if (res.error) return fail(res);
-          form.style.display = 'none';
-          label.textContent = 'Password set. Use it to sign in on your other devices';
+          setMode('');
+          say('Password set. Use it to sign in on your other devices.');
         });
         return;
       }
       if (!email) return;
       if (pw) {
-        label.textContent = 'Signing in…';
+        say('Signing in…');
         client.auth.signInWithPassword({ email: email, password: pw }).then(function (res) {
           if (res.error) return fail(res);
-          form.style.display = 'none';
+          delete label.dataset.msg;
+          setTimeout(function () { openPanel(false); }, 1200);
         });
         return;
       }
-      label.textContent = 'Sending…';
+      say('Sending…');
       client.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } })
         .then(function (res) {
           if (res.error) return fail(res);
           form.style.display = 'none';
-          label.textContent = 'Check your email and open the link on this device';
+          say('Check your email and open the link on this device.');
         });
     };
-    box.appendChild(label); box.appendChild(pwBtn); box.appendChild(btn); box.appendChild(form);
-    document.body.appendChild(box);
+
+    panel.appendChild(label); panel.appendChild(actions); panel.appendChild(form);
+    root.appendChild(panel); root.appendChild(fab);
+    document.body.appendChild(root);
+    document.addEventListener('click', function () { if (!panel.hidden) openPanel(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) { openPanel(false); fab.focus(); } });
     paint();
   }
 
