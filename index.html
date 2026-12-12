@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Tools</title>
+<style>
+  :root{--bg:#eef1f1;--card:#fff;--ink:#1b2428;--muted:#5b676c;--line:#d6dcde;--accent:#0f6b6e}
+  @media (prefers-color-scheme: dark){:root{--bg:#12181b;--card:#1b2327;--ink:#e5ebed;--muted:#9aa8ae;--line:#2f3c43;--accent:#58c4c1}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:48px 20px 64px}
+  h1{font-size:30px;margin:0 0 4px;letter-spacing:-.01em}
+  .lede{color:var(--muted);margin:0 0 28px}
+  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+  a.card{display:flex;gap:16px;align-items:center;padding:18px 20px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}
+  a.card:hover,a.card:focus-visible{border-color:var(--accent)}
+  .icon{flex:none;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-size:22px;background:var(--bg)}
+  .name{font-weight:600;font-size:17px}
+  .desc{color:var(--muted);font-size:14px}
+  .arrow{margin-left:auto;color:var(--muted);font-size:20px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tools</h1>
+  <p class="lede">Everyday trackers. Sign in on any tool to sync it across devices.</p>
+  <ul>
+    <li><a class="card" href="grocery.html"><span class="icon" aria-hidden="true">🛒</span><span><span class="name">Grocery list</span><br><span class="desc">Costco and Albertsons checklist</span></span><span class="arrow" aria-hidden="true">›</span></a></li>
+    <li><a class="card" href="budget.html"><span class="icon" aria-hidden="true">⛰️</span><span><span class="name">Trailhead budget</span><br><span class="desc">Budget vs. actual, ledger and savings trend</span></span><span class="arrow" aria-hidden="true">›</span></a></li>
+    <li><a class="card" href="training.html"><span class="icon" aria-hidden="true">🧗</span><span><span class="name">Positive Vibrations training</span><br><span class="desc">Weekly plan, logging and benchmarks</span></span><span class="arrow" aria-hidden="true">›</span></a></li>
+  </ul>
+</main>
+</body>
+</html>

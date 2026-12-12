@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Grocery List</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sync.js"></script>
+</head>
+<body style="margin:0;background:#fff;padding-bottom:64px">
+<p style="max-width:520px;margin:10px auto 0;padding:0 16px;font:13px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif"><a href="./" style="color:#666">← All tools</a></p>
+<div style="max-width:520px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#2b2b28;padding:8px;">
+
+<style>
+  .store-section { margin-bottom: 30px; }
+  .store-title {
+    font-size: 20px;
+    font-weight: 700;
+    padding: 10px 14px;
+    border-radius: 10px;
+    color: white;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .costco-title { background: #005DAA; }
+  .albertsons-title { background: #E31837; }
+  .progress-badge {
+    font-size: 13px;
+    font-weight: 500;
+    background: rgba(255,255,255,0.25);
+    padding: 3px 9px;
+    border-radius: 20px;
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    padding: 9px 10px;
+    border-bottom: 1px solid #eee;
+    font-size: 15px;
+    gap: 8px;
+  }
+  .item:last-child { border-bottom: none; }
+  .box {
+    min-width: 22px;
+    height: 22px;
+    border: 2px solid #999;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: white;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .item.checked .box { background: #4a9c5e; border-color: #4a9c5e; }
+  .item.checked .label { text-decoration: line-through; color: #aaa; }
+  .item.checked .qty { text-decoration: line-through; color: #ccc; }
+  .label {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    font-size: 15px;
+    color: #2b2b28;
+    padding: 2px 0;
+  }
+  .label:focus { outline: 1px solid #ccc; border-radius: 4px; }
+  .qty {
+    width: 112px;
+    flex-shrink: 0;
+    background: #f4f4f2;
+    border: 1px solid #e0e0dc;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #666;
+    padding: 4px 6px;
+    text-align: right;
+  }
+  .qty:focus { outline: 1px solid #999; color: #2b2b28; }
+  .del-btn {
+    background: none;
+    border: none;
+    color: #c33;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 4px;
+    flex-shrink: 0;
+  }
+  .section-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 10px 5px;
+    border-bottom: 2px solid #e8e8e4;
+  }
+  .section-label {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #8a8a82;
+    padding: 2px 0;
+  }
+  .section-label:focus { outline: 1px solid #ccc; border-radius: 4px; }
+  .add-row {
+    display: flex;
+    gap: 6px;
+    padding: 10px;
+    align-items: center;
+  }
+  .add-row input[type="text"] {
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+  .add-name { flex: 1; min-width: 0; }
+  .add-qty { width: 112px; flex-shrink: 0; }
+  .add-btn {
+    background: #4a9c5e;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .reset-btn {
+    display: block;
+    margin: 20px auto 4px;
+    padding: 10px 20px;
+    background: #444;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .hint {
+    font-size: 12px;
+    color: #999;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+</style>
+
+<div class="hint">Tap the box to check off · tap item or qty text to edit it</div>
+
+<div class="store-section">
+  <div class="store-title costco-title">
+    <span>🛒 Costco</span>
+    <span class="progress-badge" id="costco-progress"></span>
+  </div>
+  <div id="costco-list"></div>
+  <div class="add-row">
+    <input type="text" class="add-name" id="costco-add-name" placeholder="Add item...">
+    <input type="text" class="add-qty" id="costco-add-qty" placeholder="qty">
+    <button class="add-btn" onclick="addItem('costco')">+ Add</button>
+  </div>
+</div>
+
+<div class="store-section">
+  <div class="store-title albertsons-title">
+    <span>🛒 Albertsons</span>
+    <span class="progress-badge" id="albertsons-progress"></span>
+  </div>
+  <div id="albertsons-list"></div>
+  <div class="add-row">
+    <input type="text" class="add-name" id="albertsons-add-name" placeholder="Add item...">
+    <input type="text" class="add-qty" id="albertsons-add-qty" placeholder="qty">
+    <button class="add-btn" onclick="addItem('albertsons')">+ Add</button>
+  </div>
+</div>
+
+<button class="reset-btn" onclick="resetAll()">Uncheck All</button>
+
+<script>
+let data = {
+  costco: [
+    { name: "— MEAT —", qty: "", checked: false },
+    { name: "Chicken thighs (bone-in)", qty: "~4-5 lb pack", checked: false },
+    { name: "Rotisserie chicken", qty: "1-2 whole", checked: false },
+    { name: "Chicken sausage", qty: "4-5 link pack", checked: false },
+    { name: "Ground beef", qty: "~4 lb pack", checked: false },
+    { name: "Chuck roast", qty: "~3-4 lb", checked: false },
+    { name: "Flank steak or ribeye", qty: "~2-3 lb pack", checked: false },
+    { name: "Pork shoulder", qty: "~8 lb", checked: false },
+    { name: "Pork chops (bone-in)", qty: "~4 lb pack", checked: false },
+    { name: "— DAIRY / REFRIGERATED —", qty: "", checked: false },
+    { name: "Eggs", qty: "24-ct flat", checked: false },
+    { name: "Greek yogurt", qty: "2 × 4 lb tubs", checked: false },
+    { name: "Shredded cheese", qty: "2 lb bag", checked: false },
+    { name: "Butter", qty: "4 lb box", checked: false },
+    { name: "Sour cream", qty: "~3 lb tub", checked: false },
+    { name: "Fairlife protein shakes", qty: "18-ct case", checked: false },
+    { name: "Hummus", qty: "2-pack tubs", checked: false },
+    { name: "— PANTRY —", qty: "", checked: false },
+    { name: "Brown rice", qty: "12 lb bag", checked: false },
+    { name: "White rice (to blend)", qty: "20 lb bag", checked: false },
+    { name: "Whole-grain / sprouted bread", qty: "2-loaf pack", checked: false },
+    { name: "Potatoes (Russet/Yukon)", qty: "10 lb bag", checked: false },
+    { name: "Olive oil", qty: "2 L bottle", checked: false },
+    { name: "Mixed nuts", qty: "2.5 lb tub", checked: false },
+    { name: "Chicken broth", qty: "6-pack", checked: false },
+    { name: "Flour tortillas", qty: "20-ct pack", checked: false },
+    { name: "Corn tortillas", qty: "1 large pack", checked: false },
+    { name: "— CANNED BEANS (fiber base) —", qty: "", checked: false },
+    { name: "Black beans", qty: "8-pack cans", checked: false },
+    { name: "Pinto beans", qty: "6-pack cans", checked: false },
+    { name: "Chickpeas", qty: "6-pack cans", checked: false },
+    { name: "Kidney beans", qty: "6-pack cans", checked: false },
+    { name: "White / cannellini beans", qty: "6-pack cans", checked: false },
+    { name: "Enchilada sauce (red or green)", qty: "multi-pack", checked: false },
+    { name: "— FROZEN —", qty: "", checked: false },
+    { name: "Shelled edamame", qty: "~2.5 lb bag", checked: false },
+    { name: "Broccoli / mixed veg", qty: "4-5 lb bag", checked: false },
+    { name: "Peas & carrots", qty: "~4 lb bag", checked: false }
+  ],
+  albertsons: [
+    { name: "— PRODUCE —", qty: "", checked: false },
+    { name: "Broccoli", qty: "2 heads", checked: false },
+    { name: "Bell peppers", qty: "4-6 count", checked: false },
+    { name: "Onions", qty: "3 lb bag", checked: false },
+    { name: "Garlic", qty: "1-2 bulbs", checked: false },
+    { name: "Carrots", qty: "2-3 lb bag", checked: false },
+    { name: "Cucumbers", qty: "2-3 count", checked: false },
+    { name: "Salad greens", qty: "5 oz box", checked: false },
+    { name: "Avocados", qty: "4-6 count", checked: false },
+    { name: "Berries (fiber)", qty: "1-2 pints", checked: false },
+    { name: "Apples / pears / oranges", qty: "6-8 count", checked: false },
+    { name: "Limes", qty: "4-6 count", checked: false },
+    { name: "Lemons", qty: "4-6 count", checked: false },
+    { name: "Fresh ginger", qty: "1 knob", checked: false },
+    { name: "Cilantro", qty: "1 bunch", checked: false },
+    { name: "Green onion", qty: "1 bunch", checked: false },
+    { name: "— NEW MEXICO / FREEZER —", qty: "", checked: false },
+    { name: "Hatch green chile (roasted, chopped)", qty: "2-3 × 12 oz", checked: false },
+    { name: "— PANTRY —", qty: "", checked: false },
+    { name: "Lentils (green or brown, dry)", qty: "1 lb bag", checked: false },
+    { name: "Fire-roasted canned tomatoes", qty: "3-4 cans", checked: false },
+    { name: "Chipotles in adobo", qty: "1 small can", checked: false },
+    { name: "Peanut butter (natural)", qty: "16 oz jar", checked: false },
+    { name: "Soy sauce", qty: "10 oz bottle", checked: false },
+    { name: "Sesame oil", qty: "5 oz bottle", checked: false },
+    { name: "Rice vinegar", qty: "12 oz bottle", checked: false },
+    { name: "All-purpose flour", qty: "2-5 lb bag", checked: false },
+    { name: "Tortilla chips", qty: "1 bag", checked: false },
+    { name: "— SPICES (restock as needed) —", qty: "", checked: false },
+    { name: "Chili powder", qty: "1 jar", checked: false },
+    { name: "Cumin", qty: "1 jar", checked: false },
+    { name: "Smoked paprika", qty: "1 jar", checked: false },
+    { name: "Oregano", qty: "1 jar", checked: false },
+    { name: "Thyme", qty: "1 jar", checked: false },
+    { name: "Italian seasoning", qty: "1 jar", checked: false },
+    { name: "Bay leaves", qty: "1 jar", checked: false }
+  ]
+};
+
+function render() {
+  ['costco', 'albertsons'].forEach(storeKey => {
+    const container = document.getElementById(storeKey + '-list');
+    container.innerHTML = '';
+    let checkedCount = 0;
+    let itemCount = 0;
+    data[storeKey].forEach((item, i) => {
+      // Section divider rows: name wrapped in em dashes, no checkbox, not counted
+      if (/^\s*—.*—\s*$/.test(item.name)) {
+        const hdr = document.createElement('div');
+        hdr.className = 'section-row';
+        const hdrInput = document.createElement('input');
+        hdrInput.type = 'text';
+        hdrInput.className = 'section-label';
+        hdrInput.value = item.name.replace(/—/g, '').trim();
+        hdrInput.onchange = (e) => { data[storeKey][i].name = '— ' + e.target.value + ' —'; Sync.save(SYNC_KEY, data); };
+        const hdrDel = document.createElement('button');
+        hdrDel.className = 'del-btn';
+        hdrDel.innerText = '✕';
+        hdrDel.onclick = () => { data[storeKey].splice(i, 1); commit(); };
+        hdr.appendChild(hdrInput);
+        hdr.appendChild(hdrDel);
+        container.appendChild(hdr);
+        return;
+      }
+      if (item.checked) checkedCount++;
+      itemCount++;
+      const row = document.createElement('div');
+      row.className = 'item' + (item.checked ? ' checked' : '');
+
+      const box = document.createElement('div');
+      box.className = 'box';
+      box.innerText = item.checked ? '✓' : '';
+      box.onclick = () => { data[storeKey][i].checked = !data[storeKey][i].checked; commit(); };
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'label';
+      nameInput.value = item.name;
+      nameInput.onchange = (e) => { data[storeKey][i].name = e.target.value; Sync.save(SYNC_KEY, data); };
+
+      const qtyInput = document.createElement('input');
+      qtyInput.type = 'text';
+      qtyInput.className = 'qty';
+      qtyInput.value = item.qty;
+      qtyInput.onchange = (e) => { data[storeKey][i].qty = e.target.value; Sync.save(SYNC_KEY, data); };
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'del-btn';
+      delBtn.innerText = '✕';
+      delBtn.onclick = () => { data[storeKey].splice(i, 1); commit(); };
+
+      row.appendChild(box);
+      row.appendChild(nameInput);
+      row.appendChild(qtyInput);
+      row.appendChild(delBtn);
+      container.appendChild(row);
+    });
+    document.getElementById(storeKey + '-progress').innerText =
+      checkedCount + ' / ' + itemCount;
+  });
+}
+
+function addItem(storeKey) {
+  const nameEl = document.getElementById(storeKey + '-add-name');
+  const qtyEl = document.getElementById(storeKey + '-add-qty');
+  const name = nameEl.value.trim();
+  if (!name) return;
+  const qty = qtyEl.value.trim() || '—';
+  data[storeKey].push({ name, qty, checked: false });
+  nameEl.value = '';
+  qtyEl.value = '';
+  commit();
+}
+
+function resetAll() {
+  ['costco', 'albertsons'].forEach(storeKey => {
+    data[storeKey].forEach(item => item.checked = false);
+  });
+  commit();
+}
+
+var SYNC_KEY = 'grocery';
+var savedData = Sync.load(SYNC_KEY);
+if (savedData && savedData.costco && savedData.albertsons) data = savedData;
+function commit() { Sync.save(SYNC_KEY, data); render(); }
+Sync.subscribe(SYNC_KEY, function (v) {
+  if (v && v.costco && v.albertsons) { data = v; render(); }
+});
+
+render();
+</script>
+
+</div>
+</body>
+</html>
