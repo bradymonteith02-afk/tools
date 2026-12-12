@@ -12,8 +12,8 @@
 (function () {
   // Fill these in from Supabase: Project Settings -> API (or "Connect").
   // The publishable/anon key is meant to be public; row-level security keeps your rows private.
-  var SUPABASE_URL = '';
-  var SUPABASE_KEY = '';
+  var SUPABASE_URL = 'https://iemjojurjwrnfytfqctt.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_96Ior_gveJEcfQHcgbyrvw_BcaEn0If';
 
   var PREFIX = 'tools:';
   var client = null, user = null, subs = {}, timers = {}, state = 'local';

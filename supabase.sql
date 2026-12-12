@@ -15,3 +15,6 @@ create policy "own rows" on public.kv
   for all to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- Let signed-in users use the table (row-level security above still limits them to their own rows).
+grant select, insert, update, delete on public.kv to authenticated;
