@@ -109,12 +109,12 @@
     btn.style.cssText = 'border:0;border-radius:999px;padding:4px 10px;background:#3fa9a0;color:#0b1a1b;font:inherit;font-weight:600;cursor:pointer';
     btn.onclick = function () {
       if (user) { client.auth.signOut(); return; }
-      form.hidden = !form.hidden;
-      if (!form.hidden) form.querySelector('input').focus();
+      var open = form.style.display === 'none';
+      form.style.display = open ? 'flex' : 'none';
+      if (open) form.querySelector('input').focus();
     };
     form = document.createElement('form');
-    form.hidden = true;
-    form.style.cssText = 'display:flex;gap:6px;flex-basis:100%';
+    form.style.cssText = 'display:none;gap:6px;flex-basis:100%';
     form.innerHTML = '<input type="email" required placeholder="you@example.com" autocomplete="email" ' +
       'style="flex:1;min-width:0;border:0;border-radius:6px;padding:5px 8px;font:inherit;color:#111;background:#fff">' +
       '<button type="submit" style="border:0;border-radius:6px;padding:5px 10px;font:inherit;font-weight:600;background:#fff;color:#111;cursor:pointer">Send link</button>';
@@ -126,7 +126,7 @@
       client.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } })
         .then(function (res) {
           if (res.error) { label.textContent = 'Could not send: ' + res.error.message; return; }
-          form.hidden = true;
+          form.style.display = 'none';
           label.textContent = 'Check your email and open the link on this device';
         });
     };
