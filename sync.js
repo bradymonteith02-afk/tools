@@ -85,52 +85,101 @@
     });
   }
 
-  /* ---------- small status pill, bottom right ---------- */
-  var box, label, btn, form;
+  /* ---------- small status pill, bottom right ----------
+   * Signed out: email + password signs in with no email sent. Email alone sends a magic link
+   * (Supabase's built-in mailer only allows a few per hour, so set a password once and use it).
+   * Signed in: "Set password" and "Sign out".
+   */
+  var box, label, btn, pwBtn, form, emailIn, passIn, submitBtn, mode = 'signin';
+  var INPUT = 'flex:1 1 140px;min-width:0;border:0;border-radius:6px;padding:5px 8px;font:inherit;color:#111;background:#fff';
+  var PILL_BTN = 'border:0;border-radius:999px;padding:4px 10px;font:inherit;font-weight:600;cursor:pointer';
   function setState(s) { state = s; paint(); }
   function paint() {
     if (!box) return;
-    if (!client) { label.textContent = 'Saved on this device'; btn.hidden = true; return; }
+    if (!client) { label.textContent = 'Saved on this device'; btn.hidden = true; pwBtn.hidden = true; return; }
     btn.hidden = false;
+    pwBtn.hidden = !user;
     if (!user) { label.textContent = 'Not syncing'; btn.textContent = 'Sign in'; return; }
     label.textContent = state === 'saving' ? 'Syncing…' : state === 'error' ? 'Sync error, retrying on next change' : 'Synced';
     btn.textContent = 'Sign out';
+  }
+  function openForm(m) {
+    var open = form.style.display === 'none' || mode !== m;
+    mode = m;
+    emailIn.style.display = m === 'signin' ? '' : 'none';
+    emailIn.required = m === 'signin';
+    passIn.required = m === 'setpw';
+    passIn.value = '';
+    passIn.placeholder = m === 'signin' ? 'Password (blank = email me a link)' : 'New password (8+ characters)';
+    passIn.autocomplete = m === 'signin' ? 'current-password' : 'new-password';
+    submitBtn.textContent = m === 'signin' ? 'Sign in' : 'Save password';
+    form.style.display = open ? 'flex' : 'none';
+    if (open) (m === 'signin' ? emailIn : passIn).focus();
   }
   function buildUI() {
     box = document.createElement('div');
     box.setAttribute('role', 'status');
     box.style.cssText = 'position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;' +
-      'display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 24px);padding:6px 8px 6px 12px;border-radius:999px;' +
+      'display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:min(420px,calc(100vw - 24px));padding:6px 8px 6px 12px;border-radius:16px;' +
       'background:rgba(20,28,32,.88);color:#eef2f3;font:12.5px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;' +
       'box-shadow:0 2px 10px rgba(0,0,0,.25)';
     label = document.createElement('span');
+    pwBtn = document.createElement('button');
+    pwBtn.type = 'button';
+    pwBtn.textContent = 'Set password';
+    pwBtn.style.cssText = PILL_BTN + ';background:transparent;color:#eef2f3;text-decoration:underline';
+    pwBtn.onclick = function () { openForm('setpw'); };
     btn = document.createElement('button');
     btn.type = 'button';
-    btn.style.cssText = 'border:0;border-radius:999px;padding:4px 10px;background:#3fa9a0;color:#0b1a1b;font:inherit;font-weight:600;cursor:pointer';
+    btn.style.cssText = PILL_BTN + ';background:#3fa9a0;color:#0b1a1b';
     btn.onclick = function () {
-      if (user) { client.auth.signOut(); return; }
-      var open = form.style.display === 'none';
-      form.style.display = open ? 'flex' : 'none';
-      if (open) form.querySelector('input').focus();
+      if (user) { form.style.display = 'none'; client.auth.signOut(); return; }
+      openForm('signin');
     };
     form = document.createElement('form');
-    form.style.cssText = 'display:none;gap:6px;flex-basis:100%';
-    form.innerHTML = '<input type="email" required placeholder="you@example.com" autocomplete="email" ' +
-      'style="flex:1;min-width:0;border:0;border-radius:6px;padding:5px 8px;font:inherit;color:#111;background:#fff">' +
-      '<button type="submit" style="border:0;border-radius:6px;padding:5px 10px;font:inherit;font-weight:600;background:#fff;color:#111;cursor:pointer">Send link</button>';
+    form.style.cssText = 'display:none;gap:6px;flex-wrap:wrap;flex-basis:100%';
+    emailIn = document.createElement('input');
+    emailIn.type = 'email'; emailIn.placeholder = 'you@example.com'; emailIn.autocomplete = 'email';
+    emailIn.style.cssText = INPUT;
+    passIn = document.createElement('input');
+    passIn.type = 'password';
+    passIn.style.cssText = INPUT;
+    submitBtn = document.createElement('button');
+    submitBtn.type = 'submit';
+    submitBtn.style.cssText = 'border:0;border-radius:6px;padding:5px 10px;font:inherit;font-weight:600;background:#fff;color:#111;cursor:pointer';
+    form.appendChild(emailIn); form.appendChild(passIn); form.appendChild(submitBtn);
     form.onsubmit = function (e) {
       e.preventDefault();
-      var email = form.querySelector('input').value.trim();
+      var email = emailIn.value.trim(), pw = passIn.value;
+      function fail(res) { label.textContent = res.error.message; }
+      if (mode === 'setpw') {
+        if (pw.length < 8) { label.textContent = 'Use at least 8 characters'; return; }
+        label.textContent = 'Saving password…';
+        client.auth.updateUser({ password: pw }).then(function (res) {
+          if (res.error) return fail(res);
+          form.style.display = 'none';
+          label.textContent = 'Password set. Use it to sign in on your other devices';
+        });
+        return;
+      }
       if (!email) return;
+      if (pw) {
+        label.textContent = 'Signing in…';
+        client.auth.signInWithPassword({ email: email, password: pw }).then(function (res) {
+          if (res.error) return fail(res);
+          form.style.display = 'none';
+        });
+        return;
+      }
       label.textContent = 'Sending…';
       client.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } })
         .then(function (res) {
-          if (res.error) { label.textContent = 'Could not send: ' + res.error.message; return; }
+          if (res.error) return fail(res);
           form.style.display = 'none';
           label.textContent = 'Check your email and open the link on this device';
         });
     };
-    box.appendChild(label); box.appendChild(btn); box.appendChild(form);
+    box.appendChild(label); box.appendChild(pwBtn); box.appendChild(btn); box.appendChild(form);
     document.body.appendChild(box);
     paint();
   }
